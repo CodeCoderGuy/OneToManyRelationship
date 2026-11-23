@@ -2,6 +2,8 @@
 require_once 'dbConfig.php';
 require_once 'models.php';
 require_once 'validate.php';
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
 
 if (isset($_POST['insertNewTutor'])) {
     $firstName = sanitizeInput(trim($_POST['firstName']));
@@ -164,4 +166,84 @@ if (isset($_GET["deleteUser"])) {
     } else {
 
 }
+}
+
+if (isset($_POST['insertPhotoBtn'])) {
+
+	// Get Description
+	$description = $_POST['photoDescription'];
+
+	// Get file name
+	$fileName = $_FILES['image']['name'];
+
+	// Get temporary file name
+	$tempFileName = $_FILES['image']['tmp_name'];
+
+	// Get file extension
+	$fileExtension = pathinfo($fileName, PATHINFO_EXTENSION);
+
+	// Generate random characters for image name
+	$uniqueID = sha1(md5(rand(1,9999999)));
+
+	// Combine image name and file extension
+	$imageName = $uniqueID.".".$fileExtension;
+
+	// If we want edit a photo
+	if (isset($_POST['photo_id'])) {
+		$photo_id = $_POST['photo_id'];
+	}
+	else {
+		$photo_id = "";
+	}
+
+	// Save image 'record' to database
+	$saveImgToDb = insertPhoto($pdo, $imageName, $_SESSION['username'], $description, $photo_id);
+
+	// Store actual 'image file' to images folder
+	if ($saveImgToDb) {
+
+		// Specify path
+		$folder = "../images/".$imageName;
+
+		// Move file to the specified path 
+		if (move_uploaded_file($tempFileName, $folder)) {
+			header("Location: ../Images.php");
+		}
+	}
+
+}
+
+if (isset($_GET["deletePhotoBtn"])) {
+    $photo = getPhotoById($pdo, $_GET["photo_id"]);
+
+    $source = "../Images/" . $photo['photo_name'];
+    $destination = "../RecycleBin/" . $photo['photo_name'];
+    if (rename($source, $destination)) {
+        $sql = "UPDATE photos SET is_binned = 1 WHERE photo_id = ?";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$_GET["photo_id"]]);
+
+        header("Location: ../Images.php");
+        exit;
+    } else {
+        $_SESSION['message'] = "Error moving file to bin.";
+        header("Location: ../Images.php");
+    }
+}
+
+if (isset($_GET["restorePhotoBtn"])) {
+    $photo = getPhotoById($pdo, $_GET["photo_id"]);
+
+    $source = "../RecycleBin/" . $photo['photo_name'];
+    $destination = "../Images/" . $photo['photo_name'];
+
+    if (rename($source, $destination)) {
+        $sql = "UPDATE photos SET is_binned = 0 WHERE photo_id = ?";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$_GET["photo_id"]]);
+        header("Location: ../Bin.php");
+        exit;
+    } else {
+        $_SESSION['message'] = "Error restoring file.";
+    }
 }
