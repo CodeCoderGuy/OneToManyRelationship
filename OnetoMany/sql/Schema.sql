@@ -31,6 +31,15 @@
         date_added TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE photos(
+        photo_id INTEGER AUTO_INCREMENT PRIMARY KEY,
+        photo_name TEXT,
+        username VARCHAR(255),
+        descriptions VARCHAR(255),
+        is_binned TINYINT(1) DEFAULT 0,
+        date_added TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
     INSERT INTO tutors (first_name, last_name, email, phone_number, specialty, added_by, updated_by) VALUES
     ('John', 'Doe', 'john.doe@example.com', '123-456-7890', 'Mathematics', 'admin', 'admin'),
     ('Jane', 'Smith', 'jane.smith@example.com', '098-765-4321', 'Science', 'admin', 'admin');
@@ -42,4 +51,5 @@
 
     insert into passwords (username, pass_word) values
     ('admin', 'abc123');
+
 
