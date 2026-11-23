@@ -207,3 +207,63 @@ function checkIfExists($pdo, $first_name) {
             }
     } return $response;
 }
+
+function insertPhoto($pdo, $photo_name, $username, $descriptions, $photo_id=null) {
+
+	if (empty($photo_id)) {
+		$sql = "INSERT INTO photos (photo_name, username, descriptions) VALUES(?,?,?)";
+		$stmt = $pdo->prepare($sql);
+		$executeQuery = $stmt->execute([$photo_name, $username, $descriptions]);
+
+		if ($executeQuery) {
+			return true;
+		}
+	}
+	else {
+		$sql = "UPDATE photos SET photo_name = ?, description = ? WHERE photo_id = ?";
+		$stmt = $pdo->prepare($sql);
+		$executeQuery = $stmt->execute([$photo_name, $descriptions, $photo_id]);
+
+		if ($executeQuery) {
+			return true;
+		}
+	}
+}
+
+function getAllPhotos($pdo, $username=null) {
+	if (empty($username)) {
+		$sql = "SELECT * FROM photos WHERE is_binned = 0 ORDER BY date_added DESC";
+		$stmt = $pdo->prepare($sql);
+		$executeQuery = $stmt->execute();
+
+		if ($executeQuery) {
+			return $stmt->fetchAll();
+		}
+	}
+	else {
+		$sql = "SELECT * FROM photos WHERE username = ? ORDER BY date_added DESC";
+		$stmt = $pdo->prepare($sql);
+		$executeQuery = $stmt->execute([$username]);
+
+		if ($executeQuery) {
+			return $stmt->fetchAll();
+		}
+	}
+}
+
+
+function getPhotoById($pdo, $photo_id) {
+    $sql = "SELECT * FROM photos WHERE photo_id = ?";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$photo_id]);
+    return $stmt->fetch();
+}
+
+function getBinnedPhotos($pdo) {
+    $sql = "SELECT * FROM photos WHERE is_binned = 1";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+
