@@ -19,14 +19,20 @@ if (!isset($_SESSION['username'])) {
             border: 1px solid black;
             padding: auto;
         }
+        .studentPhoto {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+        }
     </style>
 </head>
 <body>
-	<a href="index.php">Return to home</a>
+	<a href="index.php" style="font-size: 30px;">Return to home</a> <br>
+	<a href="Bin.php" style="font-size: 30px;"> Go to Bin</a>
     <?php $getStudentsByTutorID = getTutor($pdo, $_GET['tutor_id']); ?>
 	<h1>Tutor Name: <?php echo $getStudentsByTutorID['first_name']; ?> <?php echo $getStudentsByTutorID['last_name']; ?></h1>
 	<h1>Add New Student</h1>
-	<form action="core/handleForms.php?tutor_id=<?php echo $_GET['tutor_id']; ?>" method="POST">
+	<form action="core/handleForms.php?tutor_id=<?php echo $_GET['tutor_id']; ?>" method="POST" enctype="multipart/form-data">
 		<p>
 			<label for="firstName">First Name</label> 
 			<input type="text" name="firstName">
@@ -44,6 +50,10 @@ if (!isset($_SESSION['username'])) {
 			<input type="text" name="phone_number">
 		</p>
 		<p>
+			<label for="student_photo">Student Photo</label>
+			<input type="file" name="student_photo">
+		</p>
+		<p>
 			<input type="submit" name="insertStudentBtn" value="Add Student">
 		</p>
 	</form>
@@ -55,6 +65,7 @@ if (!isset($_SESSION['username'])) {
     <h3>List of Students</h3>
 	<table style="width 50%; margin-top 50px; border: 3px black solid;">
 	  <tr>
+	    <th>Photo</th>
 	    <th>Student ID</th>
 	    <th>First Name</th>
 	    <th>Last Name</th>
@@ -69,6 +80,13 @@ if (!isset($_SESSION['username'])) {
 	  <?php $getStudentsByTutor = getStudentsByTutor($pdo, $_GET['tutor_id']); ?>
 	  <?php foreach ($getStudentsByTutor as $row) { ?>
 	  <tr>
+	  	<td>
+	  		<?php if (!empty($row['photo_name'])) { ?>
+	  			<img src="Images/<?php echo $row['photo_name']; ?>" alt="" class="studentPhoto">
+	  		<?php } else { ?>
+	  			No photo
+	  		<?php } ?>
+	  	</td>
 	  	<td><?php echo $row['student_id']; ?></td>	  	
 	  	<td><?php echo $row['first_name']; ?></td>	  	
 	  	<td><?php echo $row['last_name']; ?></td>	  	
@@ -91,6 +109,13 @@ if (!isset($_SESSION['username'])) {
             <?php $searchStudent = searchStudents($pdo, $_GET['Search'], $_GET['tutor_id']); ?>
                  <?php foreach($searchStudent as $row) { ?>
             <tr>
+                <td>
+                	<?php if (!empty($row['photo_name'])) { ?>
+                		<img src="Images/<?php echo $row['photo_name']; ?>" alt="" class="studentPhoto">
+                	<?php } else { ?>
+                		No photo
+                	<?php } ?>
+                </td>
                 <td><?php echo $row['student_id']; ?></td>
                 <td><?php echo $row['first_name']; ?></td>
                 <td><?php echo $row['last_name']; ?></td>
@@ -104,6 +129,7 @@ if (!isset($_SESSION['username'])) {
 					<a href="editStudent.php?student_id=<?php echo $row['student_id']; ?>&tutor_id=<?php echo $_GET['tutor_id']; ?>">Edit</a>
 	  				<a href="deleteStudent.php?student_id=<?php echo $row['student_id']; ?>&tutor_id=<?php echo $_GET['tutor_id']; ?>">Delete</a>
                 </td>
+            </tr>
         <?php }} ?>
 	</table>
 
