@@ -32,7 +32,7 @@
     <?php if (isset($_SESSION['username'])) { ?>
         <h3>Welcome, <?php echo $_SESSION['username']; ?>!</h3>
         <a href="index.php">Add Tutor and Student</a><br>
-        <a href="Images.php"> Go to Images</a> <br>
+        <a href="Bin.php"> Go to Bin</a> <br>
         <a href="core/handleForms.php?logout=1">Logout</a>
     <?php } else { echo "No user logged in. Please <a href='login.php'>Login</a>"; }?>
 
