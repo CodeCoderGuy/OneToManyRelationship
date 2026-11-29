@@ -8,7 +8,7 @@ function insertTutor($pdo, $firstName, $lastName, $email, $phone_number, $specia
 }
 
 function seeTutorsbyID($pdo, $tutor_id) {
-    $sql = "SELECT * FROM tutors WHERE tutor_id = ?";
+    $sql = "SELECT * FROM tutors WHERE tutor_id = ? AND is_deleted = 0";
     $stmt = $pdo->prepare($sql);
     $executequery = $stmt->execute([$tutor_id]);
     if($executequery) {
@@ -17,7 +17,7 @@ function seeTutorsbyID($pdo, $tutor_id) {
 }
 
 function seeAllTutors($pdo) {
-    $sql = "SELECT * FROM tutors";
+    $sql = "SELECT * FROM tutors WHERE is_deleted = 0";
     $stmt = $pdo->prepare($sql);
     $executequery = $stmt->execute();   
     if($executequery) {
@@ -26,14 +26,14 @@ function seeAllTutors($pdo) {
 }
 
 function getTutor($pdo, $tutor_id) {
-    $sql = "SELECT * FROM tutors WHERE tutor_id = ?";
+    $sql = "SELECT * FROM tutors WHERE tutor_id = ? AND is_deleted = 0";
     $stmt = $pdo->prepare($sql);
     if($stmt->execute([$tutor_id])) {
         return $stmt->fetch();
     }
 }
 function getStudent($pdo, $student_id) {
-    $sql = "SELECT * FROM students WHERE student_id = ?";
+    $sql = "SELECT * FROM students WHERE student_id = ? and is_deleted = 0";
     $stmt = $pdo->prepare($sql);
     if($stmt->execute([$student_id])) {
         return $stmt->fetch();
@@ -47,28 +47,18 @@ function updateTutor($pdo, $tutor_id, $firstName, $lastName, $email, $phone_numb
     return $stmt->execute([$firstName, $lastName, $email, $phone_number, $specialty, $updated_by, $tutor_id]);
 }
 
-function deleteTutor($pdo, $tutor_id) {
-    $deleteTutorfromStud = "DELETE FROM students WHERE tutor_id = ?";
-    $deletestmt = $pdo->prepare($deleteTutorfromStud);
-    $executequery = $deletestmt->execute([$tutor_id]);
-
-    if($executequery) {
-        $deleteTutor = "DELETE FROM tutors WHERE tutor_id = ?";
-        $stmt = $pdo->prepare($deleteTutor);
-        $executequery = $stmt->execute([$tutor_id]);
-        if($executequery) {
-            return true;
-        }
-    }
+function deleteTutor($pdo, $tutor_id, $deleted_by) {
+    $stmt = $pdo->prepare("UPDATE tutors SET is_deleted = 1, deleted_by = ?, date_deleted = NOW() WHERE tutor_id = ?");
+    return $stmt->execute([$deleted_by, $tutor_id]);
 }
 
 function getStudentsbyTutor($pdo, $tutor_id) {
     $sql = "SELECT students.student_id, students.first_name, students.last_name, students.email, students.phone_number,
-                   students.date_added, students.last_updated, students.added_by, students.updated_by,
+                   students.date_added, students.last_updated, students.added_by, students.updated_by, students.photo_name,
                    CONCAT(tutors.first_name, ' ', tutors.last_name) AS tutor_name
             FROM students
             JOIN tutors ON students.tutor_id = tutors.tutor_id
-            WHERE students.tutor_id = ?
+            WHERE students.tutor_id = ? AND students.is_deleted = 0
             ORDER BY students.last_name";
     $stmt = $pdo->prepare($sql);
     if ($stmt->execute([$tutor_id])) {
@@ -76,11 +66,11 @@ function getStudentsbyTutor($pdo, $tutor_id) {
     }
 }
 
-function insertStudent($pdo, $firstName, $lastName, $email, $phone_number, $tutor_id, $added_by) {
-    $sql = "INSERT INTO students (first_name, last_name, email, phone_number, tutor_id, added_by, updated_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?)";
+function insertStudent($pdo, $firstName, $lastName, $email, $phone_number, $tutor_id, $added_by, $photo_name) {
+    $sql = "INSERT INTO students (first_name, last_name, email, phone_number, tutor_id, added_by, updated_by, photo_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
     $stmt = $pdo->prepare($sql);
-    return $stmt->execute([$firstName, $lastName, $email, $phone_number, $tutor_id, $added_by, $added_by]);
+    return $stmt->execute([$firstName, $lastName, $email, $phone_number, $tutor_id, $added_by, $added_by, $photo_name]);
 }
 
 function updateStudent($pdo, $firstName, $lastName, $email, $phone_number, $updated_by, $student_id) {
@@ -91,13 +81,9 @@ function updateStudent($pdo, $firstName, $lastName, $email, $phone_number, $upda
     return $stmt->execute([$firstName, $lastName, $email, $phone_number, $updated_by, $student_id]);
 }
 
-function deleteStudent($pdo, $student_id) {
-    $deleteStudent = "DELETE FROM students WHERE student_id = ?";
-    $stmt = $pdo->prepare($deleteStudent);
-    $executequery = $stmt->execute([$student_id]);
-    if($executequery) {
-        return true;
-    }
+function deleteStudent($pdo, $student_id, $deleted_by) {
+    $stmt = $pdo->prepare("UPDATE students SET is_deleted = 1, deleted_by = ?, date_deleted = NOW() WHERE student_id = ?");
+    return $stmt->execute([$deleted_by, $student_id]);
 }
 
 function insertNewUser($pdo, $username, $pass_word) {
@@ -208,50 +194,6 @@ function checkIfExists($pdo, $first_name) {
     } return $response;
 }
 
-function insertPhoto($pdo, $photo_name, $username, $descriptions, $photo_id=null) {
-
-	if (empty($photo_id)) {
-		$sql = "INSERT INTO photos (photo_name, username, descriptions) VALUES(?,?,?)";
-		$stmt = $pdo->prepare($sql);
-		$executeQuery = $stmt->execute([$photo_name, $username, $descriptions]);
-
-		if ($executeQuery) {
-			return true;
-		}
-	}
-	else {
-		$sql = "UPDATE photos SET photo_name = ?, description = ? WHERE photo_id = ?";
-		$stmt = $pdo->prepare($sql);
-		$executeQuery = $stmt->execute([$photo_name, $descriptions, $photo_id]);
-
-		if ($executeQuery) {
-			return true;
-		}
-	}
-}
-
-function getAllPhotos($pdo, $username=null) {
-	if (empty($username)) {
-		$sql = "SELECT * FROM photos WHERE is_binned = 0 ORDER BY date_added DESC";
-		$stmt = $pdo->prepare($sql);
-		$executeQuery = $stmt->execute();
-
-		if ($executeQuery) {
-			return $stmt->fetchAll();
-		}
-	}
-	else {
-		$sql = "SELECT * FROM photos WHERE username = ? ORDER BY date_added DESC";
-		$stmt = $pdo->prepare($sql);
-		$executeQuery = $stmt->execute([$username]);
-
-		if ($executeQuery) {
-			return $stmt->fetchAll();
-		}
-	}
-}
-
-
 function getPhotoById($pdo, $photo_id) {
     $sql = "SELECT * FROM photos WHERE photo_id = ?";
     $stmt = $pdo->prepare($sql);
@@ -266,4 +208,15 @@ function getBinnedPhotos($pdo) {
     return $stmt->fetchAll();
 }
 
-
+function getDeletedTutors($pdo) {
+    $stmt = $pdo->query("SELECT *, 'tutor' AS type FROM tutors WHERE is_deleted = 1");
+    return $stmt->fetchAll();
+}
+function getDeletedStudents($pdo) {
+    $stmt = $pdo->query("SELECT *, 'student' AS type FROM students WHERE is_deleted = 1");
+    return $stmt->fetchAll();
+}
+function getDeletedPhotos($pdo) {
+    $stmt = $pdo->query("SELECT *, 'photo' AS type FROM photos WHERE is_deleted = 1");
+    return $stmt->fetchAll();
+}
