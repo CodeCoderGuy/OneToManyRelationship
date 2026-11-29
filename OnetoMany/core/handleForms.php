@@ -26,10 +26,10 @@ if (isset($_POST['insertNewTutor'])) {
 
 }
 if (isset($_POST['deleteTutorBtn'])) {
-    $query = deleteTutor($pdo, $_GET['tutor_id']);
+    $query = deleteTutor($pdo, $_GET['tutor_id'], $_SESSION['username']);
     
     if ($query) {
-        $_SESSION['message'] = "Student deleted successfully by " . $_SESSION['username'] . ".";
+        $_SESSION['message'] = "Tutor deleted successfully by " . $_SESSION['username'] . ".";
         header("Location: ../index.php");
     } else {
         echo "Error deleting tutor.";
@@ -66,13 +66,18 @@ if (isset($_POST['editTutorBtn'])) {
 }
 
 if (isset($_POST["insertStudentBtn"])) {
-    $firstName = sanitizeInput(trim($_POST["firstName"]));
-    $lastName = sanitizeInput(trim($_POST['lastName']));
-    $email = sanitizeInput(trim($_POST['email']));
-    $phone_number = sanitizeInput(trim($_POST['phone_number']));
-   $query = insertStudent($pdo, $firstName, $lastName, $email, $phone_number, $_GET["tutor_id"], $_SESSION['username']);
+    $photoName = null;
+    if (!empty($_FILES['student_photo']['name'])) {
+        $photoName = uniqid() . "_" . basename($_FILES['student_photo']['name']);
+        move_uploaded_file($_FILES['student_photo']['tmp_name'], "../Images/" . $photoName);
+    }
+
+    $query = insertStudent($pdo, $_POST["firstName"], $_POST["lastName"], $_POST["email"], $_POST["phone_number"], 
+    $_GET["tutor_id"], $_SESSION['username'], $photoName);
+
     if ($query) {
-        header("Location: ../viewStudents.php?tutor_id=" . $_GET['tutor_id']);
+        header("Location: ../viewStudents.php?tutor_id=" . (int)$_GET['tutor_id']);
+        exit;
     } else {
         echo "Error inserting student.";
     }
@@ -97,7 +102,7 @@ if (isset($_POST["editStudentBtn"])) {
 
 if (isset($_POST["deleteStudentBtn"])) {
     $student = getStudent($pdo, $_GET["student_id"]);
-    $query = deleteStudent($pdo, $_GET["student_id"]);
+    $query = deleteStudent($pdo, $_GET['student_id'], $_SESSION['username']);
     if ($query) {
         $_SESSION['message'] = "Student deleted successfully by " . $_SESSION['username'] . ".";
          header("Location: ../viewStudents.php?tutor_id=" . (int)$student['tutor_id']);
@@ -168,50 +173,6 @@ if (isset($_GET["deleteUser"])) {
 }
 }
 
-if (isset($_POST['insertPhotoBtn'])) {
-
-	// Get Description
-	$description = $_POST['photoDescription'];
-
-	// Get file name
-	$fileName = $_FILES['image']['name'];
-
-	// Get temporary file name
-	$tempFileName = $_FILES['image']['tmp_name'];
-
-	// Get file extension
-	$fileExtension = pathinfo($fileName, PATHINFO_EXTENSION);
-
-	// Generate random characters for image name
-	$uniqueID = sha1(md5(rand(1,9999999)));
-
-	// Combine image name and file extension
-	$imageName = $uniqueID.".".$fileExtension;
-
-	// If we want edit a photo
-	if (isset($_POST['photo_id'])) {
-		$photo_id = $_POST['photo_id'];
-	}
-	else {
-		$photo_id = "";
-	}
-
-	// Save image 'record' to database
-	$saveImgToDb = insertPhoto($pdo, $imageName, $_SESSION['username'], $description, $photo_id);
-
-	// Store actual 'image file' to images folder
-	if ($saveImgToDb) {
-
-		// Specify path
-		$folder = "../images/".$imageName;
-
-		// Move file to the specified path 
-		if (move_uploaded_file($tempFileName, $folder)) {
-			header("Location: ../Images.php");
-		}
-	}
-
-}
 
 if (isset($_GET["deletePhotoBtn"])) {
     $photo = getPhotoById($pdo, $_GET["photo_id"]);
@@ -219,9 +180,8 @@ if (isset($_GET["deletePhotoBtn"])) {
     $source = "../Images/" . $photo['photo_name'];
     $destination = "../RecycleBin/" . $photo['photo_name'];
     if (rename($source, $destination)) {
-        $sql = "UPDATE photos SET is_binned = 1 WHERE photo_id = ?";
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute([$_GET["photo_id"]]);
+        $stmt = $pdo->prepare("UPDATE photos SET is_deleted = 1, deleted_by = ?, date_deleted = NOW() WHERE photo_id = ?");
+        $stmt->execute([$_SESSION['username'], $_GET['photo_id']]);
 
         header("Location: ../Images.php");
         exit;
@@ -231,19 +191,21 @@ if (isset($_GET["deletePhotoBtn"])) {
     }
 }
 
-if (isset($_GET["restorePhotoBtn"])) {
-    $photo = getPhotoById($pdo, $_GET["photo_id"]);
 
-    $source = "../RecycleBin/" . $photo['photo_name'];
-    $destination = "../Images/" . $photo['photo_name'];
+if (isset($_GET["restoreItem"])) {
+    $type = $_GET["type"];
+    $id = $_GET["id"];
 
-    if (rename($source, $destination)) {
-        $sql = "UPDATE photos SET is_binned = 0 WHERE photo_id = ?";
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute([$_GET["photo_id"]]);
-        header("Location: ../Bin.php");
-        exit;
-    } else {
-        $_SESSION['message'] = "Error restoring file.";
+    if ($type === "tutor") {
+        $pdo->prepare("UPDATE tutors SET is_deleted = 0, date_deleted = NULL WHERE tutor_id = ?")->execute([$id]);
+    } elseif ($type === "student") {
+        $pdo->prepare("UPDATE students SET is_deleted = 0, date_deleted = NULL WHERE student_id = ?")->execute([$id]);
+    } elseif ($type === "photo") {
+        $photo = getPhotoById($pdo, $id);
+        rename("../RecycleBin/" . $photo['photo_name'], "../Images/" . $photo['photo_name']);
+        $pdo->prepare("UPDATE photos SET is_deleted = 0, date_deleted = NULL WHERE photo_id = ?")->execute([$id]);
     }
+
+    header("Location: ../Bin.php");
+    exit;
 }
